@@ -1,0 +1,6 @@
+{
+  "name": "Arena Cerdas Cermat Matematika",
+  "description": "Aplikasi web kuis cerdas cermat matematika interaktif bertema televisi dengan 3 babak menegangkan, papan skor real-time, audio Web Audio API, dan Panel Guru.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -178,7 +178,7 @@ export const Round1Matrix: React.FC<Round1MatrixProps> = ({
     durationSeconds > 0 ? Math.min(100, Math.max(0, (remainingSeconds / durationSeconds) * 100)) : 0;
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-[calc(100vh-7.75rem)] lg:min-h-[30rem]">
+    <div className="flex flex-col gap-2.5 lg:min-h-[calc(100vh-4.5rem-64px)]">
       {/* Compact Broadcast HUD Row: Title + Countdown Timer + Inline Live Team Scores */}
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between shrink-0">
         {/* Left: Back + Title */}
@@ -289,7 +289,7 @@ export const Round1Matrix: React.FC<Round1MatrixProps> = ({
         {/* Right: Inline Live Scoreboard Strip (Round 1 Only) */}
         <div
           className="grid gap-1.5 shrink-0"
-          style={{ gridTemplateColumns: `repeat(${activeTeams.length}, minmax(118px, 1fr))` }}
+          style={{ gridTemplateColumns: `repeat(${activeTeams.length}, minmax(7.5rem, 1fr))` }}
         >
           {activeTeams.map((team, idx) => {
             const roundScore = team.scores.round1;
@@ -421,7 +421,7 @@ export const Round1Matrix: React.FC<Round1MatrixProps> = ({
                 type="button"
                 disabled={isBlocked}
                 onClick={() => openTile(q)}
-                className={`group relative flex min-h-[78px] lg:min-h-0 flex-col justify-between rounded-xl border px-2.5 py-1.5 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                className={`group relative flex min-h-[5.25rem] flex-col justify-between rounded-xl border px-2.5 py-2 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                   isClosed
                     ? 'cursor-not-allowed border-slate-800/80 bg-[#080E1B] opacity-65'
                     : isPaused

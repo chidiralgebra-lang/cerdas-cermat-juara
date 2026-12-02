@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Volume2, VolumeX, Music, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
+import {
+  Volume2,
+  VolumeX,
+  Music,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  Maximize2,
+  Minimize2,
+} from 'lucide-react';
 import {
   ActiveRoute,
   FeedbackBannerState,
@@ -133,6 +142,52 @@ export default function App() {
   const handleZoomReset = () => {
     quizAudio.playClick();
     setUiScale(70);
+  };
+
+  // Fullscreen state & toggle
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const syncFullscreen = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element | null };
+      setIsFullscreen(Boolean(document.fullscreenElement || doc.webkitFullscreenElement));
+    };
+    syncFullscreen();
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen);
+      document.removeEventListener('webkitfullscreenchange', syncFullscreen);
+    };
+  }, []);
+
+  const handleToggleFullscreen = async () => {
+    quizAudio.playClick();
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const rootEl = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+
+    try {
+      if (document.fullscreenElement || doc.webkitFullscreenElement) {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (doc.webkitExitFullscreen) {
+          await doc.webkitExitFullscreen();
+        }
+      } else {
+        if (rootEl.requestFullscreen) {
+          await rootEl.requestFullscreen();
+        } else if (rootEl.webkitRequestFullscreen) {
+          await rootEl.webkitRequestFullscreen();
+        }
+      }
+    } catch {
+      // Ignore if fullscreen is blocked by embedded iframe permissions
+    }
   };
 
   // Netlify Cloud Sync state
@@ -597,7 +652,7 @@ export default function App() {
     <div className="min-h-screen bg-[#070D19] text-slate-100 flex flex-col">
       {/* Strict 3-Zone Top Navigation Bar */}
       <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-[#070D19]/92 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-8 px-4 py-3.5 sm:px-6 lg:px-8">
+        <div className="mx-auto flex w-full max-w-[1560px] items-center justify-between gap-8 px-4 py-3 sm:px-6 lg:px-8">
           {/* Zone 1: Single-line Brand Wordmark */}
           <button
             type="button"
@@ -631,7 +686,7 @@ export default function App() {
                 >
                   {item.label}
                   {active && (
-                    <span className="absolute inset-x-0 -bottom-[15px] h-0.5 bg-amber-400" />
+                    <span className="absolute inset-x-0 -bottom-[0.85rem] h-0.5 bg-amber-400" />
                   )}
                 </button>
               );
@@ -682,8 +737,8 @@ export default function App() {
       <main
         className={`mx-auto w-full flex-1 px-4 sm:px-6 lg:px-8 ${
           route === 'round1' || route === 'round2' || route === 'round3'
-            ? 'max-w-[1440px] py-2.5 pb-12 lg:pb-11'
-            : 'max-w-7xl py-7 pb-24'
+            ? 'max-w-[1560px] pt-2.5 pb-[64px]'
+            : 'max-w-[1560px] py-6 pb-[80px]'
         }`}
       >
         {route === 'dashboard' && (
@@ -747,11 +802,11 @@ export default function App() {
         )}
       </main>
 
-      {/* Floating Corner Display Scale Control (Default 70%, Zoom In / Out) */}
+      {/* Floating Corner Display Controls (Zoom 50%–130%, Default 70% + Fullscreen) */}
       <div
         className="fixed bottom-[10px] left-[16px] z-30 flex items-center gap-[4px] rounded-[12px] border border-slate-700/80 bg-[#0B1426]/95 p-[4px] shadow-xl backdrop-blur-md"
         role="group"
-        aria-label="Pengaturan ukuran tampilan layar"
+        aria-label="Pengaturan ukuran tampilan dan layar penuh"
       >
         <button
           type="button"
@@ -787,6 +842,29 @@ export default function App() {
           className="flex h-[34px] w-[34px] items-center justify-center rounded-[8px] text-slate-200 transition-colors hover:bg-slate-800 hover:text-amber-300 disabled:cursor-not-allowed disabled:opacity-35"
         >
           <ZoomIn className="h-[15px] w-[15px]" />
+        </button>
+
+        <div className="mx-[2px] h-[20px] w-[1px] bg-slate-700/80" aria-hidden="true" />
+
+        <button
+          type="button"
+          onClick={handleToggleFullscreen}
+          title={isFullscreen ? 'Keluar dari mode Layar Penuh (Esc)' : 'Tampilkan dalam mode Layar Penuh'}
+          aria-label={isFullscreen ? 'Keluar dari layar penuh' : 'Masuk ke layar penuh'}
+          className={`flex h-[34px] items-center gap-[6px] rounded-[8px] px-[10px] text-[12px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            isFullscreen
+              ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+              : 'text-slate-200 hover:bg-slate-800 hover:text-amber-300'
+          }`}
+        >
+          {isFullscreen ? (
+            <Minimize2 className="h-[15px] w-[15px]" />
+          ) : (
+            <Maximize2 className="h-[15px] w-[15px]" />
+          )}
+          <span className="hidden sm:inline">
+            {isFullscreen ? 'Keluar Penuh' : 'Layar Penuh'}
+          </span>
         </button>
       </div>
 

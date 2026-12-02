@@ -107,7 +107,7 @@ export const Round2MultipleChoice: React.FC<Round2MultipleChoiceProps> = ({
   const turnStyle = TEAM_COLOR_STYLES[turnTeam.color];
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-[calc(100vh-7.75rem)] lg:min-h-[30rem]">
+    <div className="flex flex-col gap-3 lg:min-h-[calc(100vh-4.5rem-64px)]">
       {/* Row 1: Compact Broadcast HUD Header */}
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -229,8 +229,8 @@ export const Round2MultipleChoice: React.FC<Round2MultipleChoiceProps> = ({
             </div>
           </div>
 
-          {/* Row 4: Main 16:9 Stage Panel */}
-          <div className="flex flex-1 min-h-0 flex-col gap-2.5 rounded-2xl border border-slate-800 bg-[#0D1629] p-4 xl:p-5 lg:overflow-hidden">
+          {/* Row 4: Main Stage Panel (scales smoothly with zoom, never clips or overlaps) */}
+          <div className="flex flex-1 flex-col gap-3.5 rounded-2xl border border-slate-800 bg-[#0D1629] p-4 sm:p-5 xl:p-6">
             {/* Phase Status Strip + Teacher Reveal Action */}
             <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 pb-2.5 shrink-0">
               <div className="min-w-0">
@@ -333,15 +333,15 @@ export const Round2MultipleChoice: React.FC<Round2MultipleChoiceProps> = ({
               </div>
             )}
 
-            {/* Question Display Box — scales cleanly to fit 16:9 */}
-            <div className="flex flex-[0.9] min-h-[72px] items-center rounded-xl border border-slate-800 bg-[#081020] px-5 py-3 overflow-y-auto">
-              <h2 className="text-base sm:text-lg xl:text-2xl font-semibold text-white leading-snug">
+            {/* Question Display Box — scales proportionally with zoom */}
+            <div className="flex shrink-0 min-h-[5.5rem] items-center rounded-xl border border-slate-800 bg-[#081020] px-5 py-4 sm:py-5">
+              <h2 className="text-lg sm:text-xl xl:text-2xl font-semibold text-white leading-relaxed">
                 {currentQuestion.question}
               </h2>
             </div>
 
-            {/* 5 Multiple Choice Options (A - E) */}
-            <div className="grid flex-[1.2] min-h-0 grid-cols-1 gap-2 md:grid-cols-2">
+            {/* 5 Multiple Choice Options (A - E) — always keeps full intrinsic height, never overlaps explanation */}
+            <div className="grid shrink-0 grid-cols-1 gap-2.5 md:grid-cols-2">
               {OPTION_KEYS.map((key) => {
                 const isEliminated = currentQuestion.eliminatedOptions.includes(key);
                 const isCorrectRevealed =
@@ -360,7 +360,7 @@ export const Round2MultipleChoice: React.FC<Round2MultipleChoiceProps> = ({
                     type="button"
                     disabled={isDisabled}
                     onClick={() => handleOptionClick(key)}
-                    className={`group flex items-center gap-3 rounded-xl border px-4 py-2 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                    className={`group flex min-h-[3.5rem] items-center gap-3.5 rounded-xl border px-4 py-3 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                       key === 'E' ? 'md:col-span-2' : ''
                     } ${
                       isCorrectRevealed
@@ -373,7 +373,7 @@ export const Round2MultipleChoice: React.FC<Round2MultipleChoiceProps> = ({
                     }`}
                   >
                     <span
-                      className={`flex h-8 w-8 xl:h-9 xl:w-9 shrink-0 items-center justify-center rounded-lg font-display text-lg xl:text-xl font-bold ${
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-display text-lg xl:text-xl font-bold ${
                         isCorrectRevealed
                           ? 'bg-emerald-400 text-slate-950'
                           : isEliminated
@@ -383,7 +383,7 @@ export const Round2MultipleChoice: React.FC<Round2MultipleChoiceProps> = ({
                     >
                       {key}
                     </span>
-                    <span className="text-sm xl:text-base font-medium leading-snug">
+                    <span className="text-sm sm:text-base font-medium leading-snug break-words">
                       {currentQuestion.options[key]}
                     </span>
                   </button>
@@ -397,14 +397,14 @@ export const Round2MultipleChoice: React.FC<Round2MultipleChoiceProps> = ({
               </p>
             )}
 
-            {/* Explanation only shown AFTER answer is revealed */}
+            {/* Explanation strictly below options with clean spacing — never overlaps A–E */}
             {currentQuestion.revealedAnswer && (
-              <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 shrink-0 max-h-24 overflow-y-auto">
-                <p className="text-xs sm:text-sm font-bold text-emerald-300">
+              <div className="mt-1 shrink-0 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-5 py-3.5 space-y-1">
+                <p className="text-sm sm:text-base font-bold text-emerald-300">
                   Jawaban Benar: Opsi {currentQuestion.correctOption} ({currentQuestion.options[currentQuestion.correctOption]})
                 </p>
                 {currentQuestion.explanation && (
-                  <p className="mt-0.5 text-xs sm:text-sm text-slate-200 leading-snug">
+                  <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
                     Pembahasan: {currentQuestion.explanation}
                   </p>
                 )}

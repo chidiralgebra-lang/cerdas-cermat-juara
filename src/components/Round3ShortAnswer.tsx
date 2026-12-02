@@ -92,7 +92,7 @@ export const Round3ShortAnswer: React.FC<Round3ShortAnswerProps> = ({
   const activeHighlightTeamId = selectedTeamId || currentQuestion?.solvedByTeamId;
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-[calc(100vh-7.75rem)] lg:min-h-[30rem]">
+    <div className="flex flex-col gap-2.5 lg:min-h-[calc(100vh-4.5rem-64px)]">
       {/* Row 1: Compact Broadcast HUD Header + Inline Round-3-Only Scoreboard */}
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -121,7 +121,7 @@ export const Round3ShortAnswer: React.FC<Round3ShortAnswerProps> = ({
         {/* Inline Live Scoreboard Strip (Round 3 Only) */}
         <div
           className="grid gap-1.5 shrink-0"
-          style={{ gridTemplateColumns: `repeat(${activeTeams.length}, minmax(120px, 1fr))` }}
+          style={{ gridTemplateColumns: `repeat(${activeTeams.length}, minmax(7.5rem, 1fr))` }}
         >
           {activeTeams.map((team, idx) => {
             const roundScore = team.scores.round3;
@@ -227,13 +227,13 @@ export const Round3ShortAnswer: React.FC<Round3ShortAnswerProps> = ({
             </div>
           </div>
 
-          {/* Row 3: Main 16:9 Split Stage (Question + Buzzer/Input Top, Full Keyboard Bottom) */}
-          <div className="flex flex-1 min-h-0 flex-col gap-2.5 rounded-2xl border border-slate-800 bg-[#0D1629] p-3.5 xl:p-5 lg:overflow-hidden">
+          {/* Row 3: Main Split Stage (scales smoothly across zoom levels without clipping) */}
+          <div className="flex flex-1 flex-col gap-3 rounded-2xl border border-slate-800 bg-[#0D1629] p-3.5 xl:p-5">
             {/* Top Area: Question Left + Team Buzzer & Answer Box Right */}
-            <div className="grid flex-1 min-h-0 grid-cols-1 gap-3 lg:grid-cols-12">
+            <div className="grid flex-1 grid-cols-1 gap-3 lg:grid-cols-12">
               {/* Question Display Panel */}
               <div
-                className={`flex min-h-[120px] flex-col justify-between rounded-xl border border-slate-800 bg-[#081020] px-5 py-3.5 overflow-y-auto ${
+                className={`flex min-h-[8rem] flex-col justify-between rounded-xl border border-slate-800 bg-[#081020] px-5 py-3.5 ${
                   currentQuestion.status === 'open' ? 'lg:col-span-7' : 'lg:col-span-12'
                 }`}
               >
@@ -333,7 +333,7 @@ export const Round3ShortAnswer: React.FC<Round3ShortAnswerProps> = ({
                   </div>
 
                   {/* Live Answer Box */}
-                  <div className="flex flex-1 min-h-[68px] flex-col justify-center rounded-xl border border-slate-700 bg-[#070D19] px-4 py-2.5">
+                  <div className="flex flex-1 min-h-[4.5rem] flex-col justify-center rounded-xl border border-slate-700 bg-[#070D19] px-4 py-2.5">
                     <div className="flex items-center justify-between text-[11px] text-slate-400">
                       <span>Kotak Jawaban Isian</span>
                       <span className="truncate font-semibold text-amber-300/90">

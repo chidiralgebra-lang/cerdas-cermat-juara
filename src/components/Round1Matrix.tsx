@@ -146,10 +146,14 @@ export const Round1Matrix: React.FC<Round1MatrixProps> = ({
       setSelectedQuestionId(null);
       setSelectedTeamId(null);
       setAnswerInput('');
+      setRevealedAnswer(false);
     } else {
       quizAudio.playAnswerWrong();
       onWrongAttempt(team.name);
+      setSelectedQuestionId(null);
+      setSelectedTeamId(null);
       setAnswerInput('');
+      setRevealedAnswer(false);
     }
   };
 

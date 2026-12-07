@@ -450,6 +450,7 @@ export const DEFAULT_ROUND3_QUESTIONS: Round3Question[] = [
     solvedByTeamId: null,
     revealedAnswer: false,
     wrongAttemptsCount: 0,
+    attemptedTeamIds: [],
   },
   {
     id: 'r3-2',
@@ -462,6 +463,7 @@ export const DEFAULT_ROUND3_QUESTIONS: Round3Question[] = [
     solvedByTeamId: null,
     revealedAnswer: false,
     wrongAttemptsCount: 0,
+    attemptedTeamIds: [],
   },
   {
     id: 'r3-3',
@@ -474,6 +476,7 @@ export const DEFAULT_ROUND3_QUESTIONS: Round3Question[] = [
     solvedByTeamId: null,
     revealedAnswer: false,
     wrongAttemptsCount: 0,
+    attemptedTeamIds: [],
   },
   {
     id: 'r3-4',
@@ -486,6 +489,7 @@ export const DEFAULT_ROUND3_QUESTIONS: Round3Question[] = [
     solvedByTeamId: null,
     revealedAnswer: false,
     wrongAttemptsCount: 0,
+    attemptedTeamIds: [],
   },
   {
     id: 'r3-5',
@@ -498,6 +502,7 @@ export const DEFAULT_ROUND3_QUESTIONS: Round3Question[] = [
     solvedByTeamId: null,
     revealedAnswer: false,
     wrongAttemptsCount: 0,
+    attemptedTeamIds: [],
   },
   {
     id: 'r3-6',
@@ -510,6 +515,7 @@ export const DEFAULT_ROUND3_QUESTIONS: Round3Question[] = [
     solvedByTeamId: null,
     revealedAnswer: false,
     wrongAttemptsCount: 0,
+    attemptedTeamIds: [],
   },
   {
     id: 'r3-7',
@@ -522,6 +528,7 @@ export const DEFAULT_ROUND3_QUESTIONS: Round3Question[] = [
     solvedByTeamId: null,
     revealedAnswer: false,
     wrongAttemptsCount: 0,
+    attemptedTeamIds: [],
   },
   {
     id: 'r3-8',
@@ -534,6 +541,7 @@ export const DEFAULT_ROUND3_QUESTIONS: Round3Question[] = [
     solvedByTeamId: null,
     revealedAnswer: false,
     wrongAttemptsCount: 0,
+    attemptedTeamIds: [],
   },
   {
     id: 'r3-9',
@@ -546,6 +554,7 @@ export const DEFAULT_ROUND3_QUESTIONS: Round3Question[] = [
     solvedByTeamId: null,
     revealedAnswer: false,
     wrongAttemptsCount: 0,
+    attemptedTeamIds: [],
   },
   {
     id: 'r3-10',
@@ -558,6 +567,7 @@ export const DEFAULT_ROUND3_QUESTIONS: Round3Question[] = [
     solvedByTeamId: null,
     revealedAnswer: false,
     wrongAttemptsCount: 0,
+    attemptedTeamIds: [],
   },
   {
     id: 'r3-11',
@@ -570,6 +580,7 @@ export const DEFAULT_ROUND3_QUESTIONS: Round3Question[] = [
     solvedByTeamId: null,
     revealedAnswer: false,
     wrongAttemptsCount: 0,
+    attemptedTeamIds: [],
   },
   {
     id: 'r3-12',
@@ -582,12 +593,15 @@ export const DEFAULT_ROUND3_QUESTIONS: Round3Question[] = [
     solvedByTeamId: null,
     revealedAnswer: false,
     wrongAttemptsCount: 0,
+    attemptedTeamIds: [],
   },
 ];
 
 export const GAME_DATA_VERSION = 2;
 
 export const DEFAULT_ROUND1_DURATION_SECONDS = 300; // 5 menit
+export const DEFAULT_ROUND3_DURATION_SECONDS = 30; // 30 detik menunggu tim maju
+export const DEFAULT_ROUND3_ANSWER_DURATION_SECONDS = 15; // 15 detik mengetik jawaban
 export const DEFAULT_INSTITUTION_NAME = 'SMA Negeri 1 Nusantara';
 
 export function createDefaultGameData(): GameData {
@@ -600,6 +614,8 @@ export function createDefaultGameData(): GameData {
     round1DurationSeconds: DEFAULT_ROUND1_DURATION_SECONDS,
     round1RemainingSeconds: DEFAULT_ROUND1_DURATION_SECONDS,
     round1TimerStatus: 'idle',
+    round3DurationSeconds: DEFAULT_ROUND3_DURATION_SECONDS,
+    round3AnswerDurationSeconds: DEFAULT_ROUND3_ANSWER_DURATION_SECONDS,
     round1: DEFAULT_ROUND1_QUESTIONS.map((q) => ({ ...q })),
     round2: DEFAULT_ROUND2_QUESTIONS.map((q) => ({
       ...q,
@@ -607,6 +623,9 @@ export function createDefaultGameData(): GameData {
       eliminatedOptions: [...q.eliminatedOptions],
       attemptedStealTeamIds: [...q.attemptedStealTeamIds],
     })),
-    round3: DEFAULT_ROUND3_QUESTIONS.map((q) => ({ ...q })),
+    round3: DEFAULT_ROUND3_QUESTIONS.map((q) => ({
+      ...q,
+      attemptedTeamIds: [...q.attemptedTeamIds],
+    })),
   };
 }

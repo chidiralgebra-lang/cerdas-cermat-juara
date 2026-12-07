@@ -21,6 +21,8 @@ import {
   DEFAULT_INSTITUTION_NAME,
   DEFAULT_ROUND1_DURATION_SECONDS,
   DEFAULT_ROUND1_QUESTIONS,
+  DEFAULT_ROUND3_ANSWER_DURATION_SECONDS,
+  DEFAULT_ROUND3_DURATION_SECONDS,
   GAME_DATA_VERSION,
 } from './data/defaultData';
 import { Dashboard } from './components/Dashboard';
@@ -79,6 +81,20 @@ function loadInitialGameData(): GameData {
         ? 'paused'
         : 'idle';
 
+    const r3Duration =
+      typeof parsed.round3DurationSeconds === 'number' &&
+      parsed.round3DurationSeconds >= 5 &&
+      parsed.round3DurationSeconds <= 300
+        ? Math.floor(parsed.round3DurationSeconds)
+        : DEFAULT_ROUND3_DURATION_SECONDS;
+
+    const r3AnswerDuration =
+      typeof parsed.round3AnswerDurationSeconds === 'number' &&
+      parsed.round3AnswerDurationSeconds >= 5 &&
+      parsed.round3AnswerDurationSeconds <= 300
+        ? Math.floor(parsed.round3AnswerDurationSeconds)
+        : DEFAULT_ROUND3_ANSWER_DURATION_SECONDS;
+
     return {
       ...parsed,
       version: GAME_DATA_VERSION,
@@ -90,6 +106,12 @@ function loadInitialGameData(): GameData {
       round1DurationSeconds: duration,
       round1RemainingSeconds: remaining,
       round1TimerStatus: hydratedStatus,
+      round3DurationSeconds: r3Duration,
+      round3AnswerDurationSeconds: r3AnswerDuration,
+      round3: parsed.round3.map((q) => ({
+        ...q,
+        attemptedTeamIds: Array.isArray(q.attemptedTeamIds) ? q.attemptedTeamIds : [],
+      })),
     };
   } catch {
     return createDefaultGameData();
@@ -333,6 +355,8 @@ export default function App() {
         if (prev.round1TimerStatus !== 'running') return prev;
         const nextRemaining = prev.round1RemainingSeconds - 1;
         if (nextRemaining <= 0) {
+          quizAudio.setRound1FinalCountdown(false);
+          quizAudio.setRound1AudioState(true, 'stopped');
           quizAudio.playTimeUp();
           return {
             ...prev,
@@ -341,7 +365,8 @@ export default function App() {
           };
         }
         if (nextRemaining <= 10) {
-          quizAudio.playCountdownTick(nextRemaining <= 5);
+          quizAudio.setRound1FinalCountdown(true);
+          quizAudio.playCountdownTick(nextRemaining <= 5, true);
         }
         return {
           ...prev,
@@ -353,7 +378,40 @@ export default function App() {
     return () => window.clearInterval(interval);
   }, [route, gameData.round1TimerStatus]);
 
+  // --- BABAK 1 CUSTOM BGM AUDIO SYNC ---
+  useEffect(() => {
+    const inRound1 = route === 'round1';
+    const musicState =
+      inRound1 && gameData.round1TimerStatus === 'running'
+        ? 'playing'
+        : gameData.round1TimerStatus === 'paused'
+        ? 'paused'
+        : 'stopped';
+    const isFinal10 =
+      inRound1 &&
+      gameData.round1TimerStatus === 'running' &&
+      gameData.round1RemainingSeconds > 0 &&
+      gameData.round1RemainingSeconds <= 10;
+    quizAudio.setRound1FinalCountdown(isFinal10);
+    quizAudio.setRound1AudioState(inRound1, musicState);
+  }, [route, gameData.round1TimerStatus, gameData.round1RemainingSeconds]);
+
   const navigate = (next: ActiveRoute) => {
+    const nextInRound1 = next === 'round1';
+    if (nextInRound1) {
+      const musicState =
+        gameData.round1TimerStatus === 'running'
+          ? 'playing'
+          : gameData.round1TimerStatus === 'paused'
+          ? 'paused'
+          : 'stopped';
+      quizAudio.setRound1AudioState(true, musicState);
+    } else if (route === 'round1') {
+      const nextStatus =
+        gameData.round1TimerStatus === 'running' ? 'paused' : gameData.round1TimerStatus;
+      quizAudio.setRound1AudioState(false, nextStatus === 'paused' ? 'paused' : 'stopped');
+    }
+
     quizAudio.unlockAndStartBgm();
     quizAudio.playClick();
     // Pause Round 1 timer cleanly if navigating away while active
@@ -368,6 +426,10 @@ export default function App() {
 
   // --- BABAK 1 HANDLERS ---
   const handleR1StartTimer = () => {
+    if (gameData.round1TimerStatus !== 'finished' && gameData.round1RemainingSeconds > 0) {
+      // Start Babak 1 looping MP3 synchronously inside the user gesture
+      quizAudio.setRound1AudioState(true, 'playing');
+    }
     setGameData((prev) => {
       if (prev.round1TimerStatus === 'finished' || prev.round1RemainingSeconds <= 0) {
         return prev;
@@ -377,6 +439,7 @@ export default function App() {
   };
 
   const handleR1PauseTimer = () => {
+    quizAudio.setRound1AudioState(true, 'paused');
     setGameData((prev) =>
       prev.round1TimerStatus === 'running' ? { ...prev, round1TimerStatus: 'paused' } : prev
     );
@@ -573,7 +636,19 @@ export default function App() {
     triggerFeedback('correct', team.name, points, 'Poin besar Babak Rebutan diraih!');
   };
 
-  const handleR3Wrong = (questionId: string, team: Team, penalty: number) => {
+  const handleR3Wrong = (
+    questionId: string,
+    team: Team,
+    penalty: number,
+    reason: 'wrong' | 'timeout' = 'wrong'
+  ) => {
+    const targetQuestion = gameData.round3.find((q) => q.id === questionId);
+    const prevAttempted = targetQuestion?.attemptedTeamIds ?? [];
+    const nextAttempted = prevAttempted.includes(team.id)
+      ? prevAttempted
+      : [...prevAttempted, team.id];
+    const hasRemainingTeam = activeTeams.some((t) => !nextAttempted.includes(t.id));
+
     setGameData((prev) => ({
       ...prev,
       teams: prev.teams.map((t) =>
@@ -581,11 +656,29 @@ export default function App() {
           ? { ...t, scores: { ...t.scores, round3: t.scores.round3 - penalty } }
           : t
       ),
-      round3: prev.round3.map((q) =>
-        q.id === questionId ? { ...q, wrongAttemptsCount: q.wrongAttemptsCount + 1 } : q
-      ),
+      round3: prev.round3.map((q) => {
+        if (q.id !== questionId) return q;
+        const existingAttempted = q.attemptedTeamIds ?? [];
+        return {
+          ...q,
+          wrongAttemptsCount: q.wrongAttemptsCount + 1,
+          attemptedTeamIds: existingAttempted.includes(team.id)
+            ? existingAttempted
+            : [...existingAttempted, team.id],
+        };
+      }),
     }));
-    triggerFeedback('wrong', team.name, -penalty, 'Soal masih terbuka untuk direbut tim lain.');
+
+    const subtitle =
+      reason === 'timeout'
+        ? hasRemainingTeam
+          ? 'Waktu mengetik habis! Kesempatan diberikan kepada tim lain.'
+          : 'Waktu mengetik habis! Seluruh tim telah mencoba soal ini.'
+        : hasRemainingTeam
+        ? 'Kesempatan tim ini selesai. Soal masih terbuka untuk tim lain.'
+        : 'Seluruh tim telah mencoba menjawab soal ini.';
+
+    triggerFeedback('wrong', team.name, -penalty, subtitle);
   };
 
   const handleR3RevealResolve = (questionId: string) => {
@@ -622,6 +715,7 @@ export default function App() {
         solvedByTeamId: null,
         revealedAnswer: false,
         wrongAttemptsCount: 0,
+        attemptedTeamIds: [],
       })),
     }));
   };
@@ -777,6 +871,8 @@ export default function App() {
           <Round3ShortAnswer
             questions={gameData.round3}
             activeTeams={activeTeams}
+            waitDurationSeconds={gameData.round3DurationSeconds}
+            answerDurationSeconds={gameData.round3AnswerDurationSeconds}
             onCorrectAnswer={handleR3Correct}
             onWrongAnswer={handleR3Wrong}
             onRevealAndResolve={handleR3RevealResolve}

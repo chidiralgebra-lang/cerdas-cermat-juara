@@ -268,6 +268,7 @@ export function importRound3FromCsv(
       solvedByTeamId: null,
       revealedAnswer: false,
       wrongAttemptsCount: 0,
+      attemptedTeamIds: [],
     });
   });
 

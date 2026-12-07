@@ -12,8 +12,19 @@ class QuizAudioEngine {
 
   private isMuted = false;
   private isBgmEnabled = true;
+  private isBgmDucked = false;
   private bgmTimer: number | null = null;
   private stepIndex = 0;
+
+  // Dedicated Babak 1 background music track (loops during Babak 1 countdown)
+  private static readonly ROUND1_BGM_URL = '/assets/aistudio/Three_Seconds_Remain_a53362ce.mp3';
+  private static readonly ROUND1_BGM_VOLUME = 0.55;
+  private static readonly ROUND1_BGM_FINAL10_VOLUME = 0.22;
+  private static readonly ROUND1_BGM_DUCKED_VOLUME = 0.16;
+  private round1BgmAudio: HTMLAudioElement | null = null;
+  private isInRound1 = false;
+  private isRound1FinalCountdown = false;
+  private round1MusicState: 'stopped' | 'paused' | 'playing' = 'stopped';
 
   // Native Indonesian studio TTS audio cache (/api/tts?cue=correct|wrong)
   private voiceRawBuffers: Partial<Record<'correct' | 'wrong', ArrayBuffer>> = {};
@@ -176,12 +187,125 @@ class QuizAudioEngine {
     }
   }
 
+  private getRound1TargetVolume(): number {
+    if (this.isBgmDucked) {
+      return QuizAudioEngine.ROUND1_BGM_DUCKED_VOLUME;
+    }
+    if (this.isRound1FinalCountdown) {
+      return QuizAudioEngine.ROUND1_BGM_FINAL10_VOLUME;
+    }
+    return QuizAudioEngine.ROUND1_BGM_VOLUME;
+  }
+
+  public setRound1FinalCountdown(active: boolean): void {
+    this.isRound1FinalCountdown = active;
+    if (this.round1BgmAudio) {
+      this.round1BgmAudio.volume = this.getRound1TargetVolume();
+    }
+  }
+
+  private ensureRound1BgmAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+    if (!this.round1BgmAudio) {
+      const audio = new Audio(QuizAudioEngine.ROUND1_BGM_URL);
+      audio.loop = true;
+      audio.preload = 'auto';
+      audio.volume = this.getRound1TargetVolume();
+      audio.addEventListener('ended', () => {
+        if (
+          this.isInRound1 &&
+          this.round1MusicState === 'playing' &&
+          !this.isMuted &&
+          this.isBgmEnabled
+        ) {
+          audio.currentTime = 0;
+          audio.play().catch(() => {});
+        }
+      });
+      this.round1BgmAudio = audio;
+    }
+    return this.round1BgmAudio;
+  }
+
+  private applyRound1BgmPlayback(): void {
+    const audio = this.round1BgmAudio;
+    const shouldPlay =
+      this.isInRound1 &&
+      this.round1MusicState === 'playing' &&
+      !this.isMuted &&
+      this.isBgmEnabled;
+
+    if (shouldPlay) {
+      const el = this.ensureRound1BgmAudio();
+      if (!el) return;
+      el.loop = true;
+      el.muted = false;
+      el.volume = this.getRound1TargetVolume();
+      if (el.paused) {
+        el.play().catch(() => {});
+      }
+      return;
+    }
+
+    if (audio) {
+      if (!audio.paused) {
+        audio.pause();
+      }
+      if (this.round1MusicState === 'stopped') {
+        try {
+          audio.currentTime = 0;
+        } catch {
+          // Ignore seek errors before audio metadata loads
+        }
+      }
+    }
+  }
+
+  public setRound1AudioState(
+    inRound1: boolean,
+    musicState: 'stopped' | 'paused' | 'playing'
+  ): void {
+    this.isInRound1 = inRound1;
+    this.round1MusicState = musicState;
+    if (!inRound1 || musicState === 'stopped') {
+      this.isRound1FinalCountdown = false;
+    }
+
+    if (inRound1) {
+      // Preload MP3 track so playback starts immediately when countdown begins
+      this.ensureRound1BgmAudio();
+      // Suppress synthesized BGM while inside Babak 1 so only the custom track plays
+      if (this.bgmTimer !== null) {
+        window.clearInterval(this.bgmTimer);
+        this.bgmTimer = null;
+      }
+      if (this.ctx && this.bgmGain) {
+        this.bgmGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04);
+      }
+    } else {
+      // Restore synthesized BGM outside Babak 1 if audio context is already unlocked
+      if (this.ctx && this.bgmGain) {
+        const target = this.isBgmEnabled ? (this.isBgmDucked ? 0.06 : 0.24) : 0;
+        this.bgmGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
+      }
+      if (this.ctx && this.isBgmEnabled && !this.isMuted && this.bgmTimer === null) {
+        this.startBgmLoop();
+      }
+    }
+
+    this.applyRound1BgmPlayback();
+  }
+
   private duckBgm(ducked: boolean): void {
+    this.isBgmDucked = ducked;
     if (this.duckRestoreTimer !== null) {
       window.clearTimeout(this.duckRestoreTimer);
       this.duckRestoreTimer = null;
     }
-    if (!this.ctx || !this.bgmGain || !this.isBgmEnabled) return;
+    if (this.round1BgmAudio) {
+      this.round1BgmAudio.volume = this.getRound1TargetVolume();
+    }
+    if (!this.ctx || !this.bgmGain || !this.isBgmEnabled || this.isInRound1) return;
     const target = ducked ? 0.06 : 0.24;
     this.bgmGain.gain.setTargetAtTime(target, this.ctx.currentTime, ducked ? 0.04 : 0.14);
   }
@@ -347,7 +471,7 @@ class QuizAudioEngine {
       this.masterGain.connect(this.ctx.destination);
 
       this.bgmGain = this.ctx.createGain();
-      this.bgmGain.gain.value = this.isBgmEnabled ? 0.24 : 0;
+      this.bgmGain.gain.value = this.isBgmEnabled && !this.isInRound1 ? 0.24 : 0;
       this.bgmGain.connect(this.masterGain);
 
       this.sfxGain = this.ctx.createGain();
@@ -375,7 +499,11 @@ class QuizAudioEngine {
     this.preloadIndonesianVoiceClips();
     const ctx = this.ensureContext();
     if (!ctx) return;
-    if (this.isBgmEnabled && this.bgmTimer === null) {
+    if (this.isInRound1) {
+      this.applyRound1BgmPlayback();
+      return;
+    }
+    if (this.isBgmEnabled && !this.isMuted && this.bgmTimer === null) {
       this.startBgmLoop();
     }
   }
@@ -393,9 +521,10 @@ class QuizAudioEngine {
     if (ctx && this.masterGain) {
       this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.85, ctx.currentTime, 0.04);
     }
-    if (!muted && this.isBgmEnabled && this.bgmTimer === null) {
+    if (!muted && !this.isInRound1 && this.isBgmEnabled && this.bgmTimer === null) {
       this.startBgmLoop();
     }
+    this.applyRound1BgmPlayback();
   }
 
   public toggleMute(): boolean {
@@ -407,14 +536,16 @@ class QuizAudioEngine {
     this.isBgmEnabled = enabled;
     const ctx = this.ensureContext();
     if (ctx && this.bgmGain) {
-      this.bgmGain.gain.setTargetAtTime(enabled ? 0.24 : 0, ctx.currentTime, 0.08);
+      const target = enabled && !this.isInRound1 ? (this.isBgmDucked ? 0.06 : 0.24) : 0;
+      this.bgmGain.gain.setTargetAtTime(target, ctx.currentTime, 0.08);
     }
-    if (enabled && this.bgmTimer === null) {
+    if (enabled && !this.isInRound1 && !this.isMuted && this.bgmTimer === null) {
       this.startBgmLoop();
-    } else if (!enabled && this.bgmTimer !== null) {
+    } else if ((!enabled || this.isInRound1) && this.bgmTimer !== null) {
       window.clearInterval(this.bgmTimer);
       this.bgmTimer = null;
     }
+    this.applyRound1BgmPlayback();
   }
 
   public getBgmEnabled(): boolean {
@@ -422,10 +553,10 @@ class QuizAudioEngine {
   }
 
   private startBgmLoop(): void {
-    if (this.bgmTimer !== null) return;
+    if (this.bgmTimer !== null || this.isInRound1) return;
     // 120 BPM sixteenth/eighth-note quiz show tension pulse (250ms per 8th note)
     this.bgmTimer = window.setInterval(() => {
-      if (this.isMuted || !this.isBgmEnabled) return;
+      if (this.isMuted || !this.isBgmEnabled || this.isInRound1) return;
       if (!this.ctx || this.ctx.state !== 'running' || !this.bgmGain) return;
       this.scheduleBgmStep(this.ctx, this.bgmGain, this.stepIndex);
       this.stepIndex = (this.stepIndex + 1) % 32;
@@ -667,10 +798,48 @@ class QuizAudioEngine {
     });
   }
 
-  public playCountdownTick(urgent = false): void {
+  public playCountdownTick(urgent = false, boostAboveBgm = false): void {
     const ctx = this.ensureContext();
-    if (!ctx || !this.sfxGain || this.isMuted) return;
+    if (!ctx || !this.sfxGain || !this.masterGain || this.isMuted) return;
     const now = ctx.currentTime;
+
+    if (boostAboveBgm) {
+      // High-presence TV studio countdown warning tone (clearly louder than background music)
+      const dest = this.masterGain;
+      const dur = urgent ? 0.2 : 0.16;
+
+      // Primary crisp triangle tone
+      const osc1 = ctx.createOscillator();
+      const env1 = ctx.createGain();
+      osc1.type = 'triangle';
+      osc1.frequency.setValueAtTime(urgent ? 1480 : 1046.5, now);
+      osc1.frequency.exponentialRampToValueAtTime(urgent ? 1174.66 : 880, now + dur * 0.85);
+
+      env1.gain.setValueAtTime(0.001, now);
+      env1.gain.linearRampToValueAtTime(urgent ? 0.95 : 0.82, now + 0.006);
+      env1.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      osc1.connect(env1);
+      env1.connect(dest);
+      osc1.start(now);
+      osc1.stop(now + dur + 0.015);
+
+      // Bright upper harmonic bell chime so the tick cuts sharply through music
+      const osc2 = ctx.createOscillator();
+      const env2 = ctx.createGain();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(urgent ? 2960 : 2093, now);
+
+      env2.gain.setValueAtTime(0.001, now);
+      env2.gain.linearRampToValueAtTime(urgent ? 0.48 : 0.34, now + 0.004);
+      env2.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.7);
+
+      osc2.connect(env2);
+      env2.connect(dest);
+      osc2.start(now);
+      osc2.stop(now + dur + 0.01);
+      return;
+    }
 
     const osc = ctx.createOscillator();
     const env = ctx.createGain();
@@ -679,7 +848,7 @@ class QuizAudioEngine {
     osc.frequency.exponentialRampToValueAtTime(urgent ? 990 : 660, now + 0.06);
 
     env.gain.setValueAtTime(0.001, now);
-    env.gain.linearRampToValueAtTime(urgent ? 0.3 : 0.18, now + 0.005);
+    env.gain.linearRampToValueAtTime(urgent ? 0.36 : 0.24, now + 0.005);
     env.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
 
     osc.connect(env);
@@ -690,7 +859,7 @@ class QuizAudioEngine {
 
   public playTimeUp(): void {
     const ctx = this.ensureContext();
-    if (!ctx || !this.sfxGain || this.isMuted) return;
+    if (!ctx || !this.sfxGain || !this.masterGain || this.isMuted) return;
     const now = ctx.currentTime;
 
     // Dramatic 2-stage TV Quiz Show Time-Up Horn / Buzzer
@@ -711,11 +880,11 @@ class QuizAudioEngine {
         osc.frequency.linearRampToValueAtTime(freq * 0.9, t + dur);
 
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(860, t);
+        filter.frequency.setValueAtTime(980, t);
 
         env.gain.setValueAtTime(0.001, t);
-        env.gain.linearRampToValueAtTime(0.28, t + 0.015);
-        env.gain.setValueAtTime(0.24, t + dur * 0.65);
+        env.gain.linearRampToValueAtTime(0.45, t + 0.015);
+        env.gain.setValueAtTime(0.38, t + dur * 0.65);
         env.gain.exponentialRampToValueAtTime(0.001, t + dur);
 
         osc.connect(filter);

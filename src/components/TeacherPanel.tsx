@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Lock,
@@ -111,6 +111,19 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({
     Math.floor(data.round1DurationSeconds / 60)
   );
   const [r1Seconds, setR1Seconds] = useState<number>(() => data.round1DurationSeconds % 60);
+
+  // Round 3 Time Limit forms (seconds): waiting for team vs team typing answer
+  const [r3WaitDurationInput, setR3WaitDurationInput] = useState<number>(
+    () => data.round3DurationSeconds
+  );
+  const [r3AnswerDurationInput, setR3AnswerDurationInput] = useState<number>(
+    () => data.round3AnswerDurationSeconds
+  );
+
+  useEffect(() => {
+    setR3WaitDurationInput(data.round3DurationSeconds);
+    setR3AnswerDurationInput(data.round3AnswerDurationSeconds);
+  }, [data.round3DurationSeconds, data.round3AnswerDurationSeconds]);
 
   // Reset & Delete All confirmations (inline, no window.confirm)
   const [confirmAction, setConfirmAction] = useState<'scores' | 'factory' | null>(null);
@@ -290,6 +303,49 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({
       return;
     }
     applyRound1Duration(total, false);
+  };
+
+  const applyRound3WaitDuration = (seconds: number) => {
+    const clamped = Math.max(5, Math.min(300, Math.floor(seconds)));
+    setR3WaitDurationInput(clamped);
+    quizAudio.playClick();
+    onUpdateData((prev) => ({
+      ...prev,
+      round3DurationSeconds: clamped,
+    }));
+    showNotice(`Waktu menunggu tim Babak 3 disimpan (${clamped} detik).`);
+  };
+
+  const applyRound3AnswerDuration = (seconds: number) => {
+    const clamped = Math.max(5, Math.min(300, Math.floor(seconds)));
+    setR3AnswerDurationInput(clamped);
+    quizAudio.playClick();
+    onUpdateData((prev) => ({
+      ...prev,
+      round3AnswerDurationSeconds: clamped,
+    }));
+    showNotice(`Waktu mengetik jawaban Babak 3 disimpan (${clamped} detik).`);
+  };
+
+  const handleSaveRound3Timers = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (r3WaitDurationInput < 5 || r3AnswerDurationInput < 5) {
+      showNotice('Kedua batas waktu Babak 3 minimal 5 detik.', 'error');
+      return;
+    }
+    const clampedWait = Math.max(5, Math.min(300, Math.floor(r3WaitDurationInput)));
+    const clampedAnswer = Math.max(5, Math.min(300, Math.floor(r3AnswerDurationInput)));
+    setR3WaitDurationInput(clampedWait);
+    setR3AnswerDurationInput(clampedAnswer);
+    quizAudio.playClick();
+    onUpdateData((prev) => ({
+      ...prev,
+      round3DurationSeconds: clampedWait,
+      round3AnswerDurationSeconds: clampedAnswer,
+    }));
+    showNotice(
+      `Waktu Babak 3 disimpan: Menunggu tim ${clampedWait} detik, mengetik jawaban ${clampedAnswer} detik.`
+    );
   };
 
   // Handlers for Round 1 CRUD + CSV + Delete All
@@ -507,6 +563,7 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({
       solvedByTeamId: null,
       revealedAnswer: false,
       wrongAttemptsCount: 0,
+      attemptedTeamIds: [],
     });
   };
 
@@ -954,6 +1011,96 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({
                     </button>
                   )}
                 </div>
+              </form>
+            </div>
+
+            {/* Round 3 Dual Time Limit Settings (Wait for Team + Team Typing Answer) */}
+            <div className="rounded-2xl border border-slate-800 bg-[#0D1629] p-6 space-y-4">
+              <div className="flex items-center gap-2.5">
+                <Clock className="h-5 w-5 text-amber-400" />
+                <h2 className="text-lg font-bold text-white">Batas Waktu Babak 3</h2>
+              </div>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Atur durasi berbeda untuk waktu menunggu tim maju menjawab dan waktu saat tim mengetikkan jawaban.
+              </p>
+
+              <form onSubmit={handleSaveRound3Timers} className="space-y-4">
+                {/* 1. Waiting for team timer */}
+                <div className="space-y-2 rounded-xl border border-slate-800 bg-[#091224] p-3.5">
+                  <label className="block text-xs font-semibold text-sky-300">
+                    1. Waktu Menunggu Tim Maju (detik)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[10, 15, 20, 30, 45, 60].map((secs) => (
+                      <button
+                        key={`wait-${secs}`}
+                        type="button"
+                        onClick={() => applyRound3WaitDuration(secs)}
+                        className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                          data.round3DurationSeconds === secs
+                            ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                            : 'border-slate-700 bg-[#081020] text-slate-300 hover:border-slate-500'
+                        }`}
+                      >
+                        {secs} Dtk
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="number"
+                    min={5}
+                    max={300}
+                    value={r3WaitDurationInput}
+                    onChange={(e) =>
+                      setR3WaitDurationInput(
+                        Math.max(0, Math.min(300, parseInt(e.target.value, 10) || 0))
+                      )
+                    }
+                    className="w-full rounded-lg border border-slate-700 bg-[#070D19] px-3 py-2 font-mono-num text-sm font-bold text-white focus:border-sky-400 focus:outline-none"
+                  />
+                </div>
+
+                {/* 2. Team typing answer timer */}
+                <div className="space-y-2 rounded-xl border border-slate-800 bg-[#091224] p-3.5">
+                  <label className="block text-xs font-semibold text-amber-300">
+                    2. Waktu Mengetik Jawaban Tim (detik)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[5, 10, 15, 20, 30, 45].map((secs) => (
+                      <button
+                        key={`ans-${secs}`}
+                        type="button"
+                        onClick={() => applyRound3AnswerDuration(secs)}
+                        className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                          data.round3AnswerDurationSeconds === secs
+                            ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                            : 'border-slate-700 bg-[#081020] text-slate-300 hover:border-slate-500'
+                        }`}
+                      >
+                        {secs} Dtk
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="number"
+                    min={5}
+                    max={300}
+                    value={r3AnswerDurationInput}
+                    onChange={(e) =>
+                      setR3AnswerDurationInput(
+                        Math.max(0, Math.min(300, parseInt(e.target.value, 10) || 0))
+                      )
+                    }
+                    className="w-full rounded-lg border border-slate-700 bg-[#070D19] px-3 py-2 font-mono-num text-sm font-bold text-white focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-amber-400 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-300 transition-colors"
+                >
+                  Simpan Waktu Babak 3
+                </button>
               </form>
             </div>
 

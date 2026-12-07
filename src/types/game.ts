@@ -55,6 +55,7 @@ export interface Round3Question {
   solvedByTeamId: string | null;
   revealedAnswer: boolean;
   wrongAttemptsCount: number;
+  attemptedTeamIds: string[];
 }
 
 export type Round1TimerStatus = 'idle' | 'running' | 'paused' | 'finished';
@@ -68,6 +69,8 @@ export interface GameData {
   round1DurationSeconds: number;
   round1RemainingSeconds: number;
   round1TimerStatus: Round1TimerStatus;
+  round3DurationSeconds: number; // Waktu menunggu tim maju menjawab
+  round3AnswerDurationSeconds: number; // Waktu tim mengetikkan jawaban
   round1: Round1Question[];
   round2: Round2Question[];
   round3: Round3Question[];

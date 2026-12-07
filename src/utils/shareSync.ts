@@ -2,6 +2,8 @@ import { GameData } from '../types/game';
 import {
   DEFAULT_INSTITUTION_NAME,
   DEFAULT_ROUND1_DURATION_SECONDS,
+  DEFAULT_ROUND3_ANSWER_DURATION_SECONDS,
+  DEFAULT_ROUND3_DURATION_SECONDS,
   GAME_DATA_VERSION,
 } from '../data/defaultData';
 
@@ -38,6 +40,20 @@ export function sanitizeLoadedGameData(raw: unknown): GameData | null {
       ? 'paused'
       : 'idle';
 
+  const r3Duration =
+    typeof parsed.round3DurationSeconds === 'number' &&
+    parsed.round3DurationSeconds >= 5 &&
+    parsed.round3DurationSeconds <= 300
+      ? Math.floor(parsed.round3DurationSeconds)
+      : DEFAULT_ROUND3_DURATION_SECONDS;
+
+  const r3AnswerDuration =
+    typeof parsed.round3AnswerDurationSeconds === 'number' &&
+    parsed.round3AnswerDurationSeconds >= 5 &&
+    parsed.round3AnswerDurationSeconds <= 300
+      ? Math.floor(parsed.round3AnswerDurationSeconds)
+      : DEFAULT_ROUND3_ANSWER_DURATION_SECONDS;
+
   return {
     version: GAME_DATA_VERSION,
     teacherPin:
@@ -53,9 +69,14 @@ export function sanitizeLoadedGameData(raw: unknown): GameData | null {
     round1DurationSeconds: duration,
     round1RemainingSeconds: remaining,
     round1TimerStatus: hydratedStatus,
+    round3DurationSeconds: r3Duration,
+    round3AnswerDurationSeconds: r3AnswerDuration,
     round1: parsed.round1,
     round2: parsed.round2,
-    round3: parsed.round3,
+    round3: parsed.round3.map((q) => ({
+      ...q,
+      attemptedTeamIds: Array.isArray(q.attemptedTeamIds) ? q.attemptedTeamIds : [],
+    })),
   };
 }
 
@@ -83,6 +104,7 @@ export function stripScoresForFreshShare(data: GameData): GameData {
       solvedByTeamId: null,
       revealedAnswer: false,
       wrongAttemptsCount: 0,
+      attemptedTeamIds: [],
     })),
   };
 }

@@ -85,6 +85,7 @@ export const Round1Matrix: React.FC<Round1MatrixProps> = ({
   const isFinished = timerStatus === 'finished';
   const isTimeExpired = isFinished && remainingSeconds <= 0 && !allCompleted;
   const isPaused = timerStatus === 'paused';
+  const isIdle = timerStatus === 'idle';
 
   // Compute balanced 16:9 desktop grid dimensions for dynamic question counts (30 => 6 cols x 5 rows)
   const desktopGridClass =
@@ -114,13 +115,10 @@ export const Round1Matrix: React.FC<Round1MatrixProps> = ({
   }, [isFinished, selectedQuestionId]);
 
   const openTile = (q: Round1Question) => {
-    if (isFinished || isPaused) return;
+    if (isFinished || isPaused || isIdle) return;
     if (q.solvedByTeamId !== null || q.locked) return;
     quizAudio.unlockAndStartBgm();
     quizAudio.playClick();
-    if (timerStatus === 'idle') {
-      onStartTimer();
-    }
     setSelectedQuestionId(q.id);
     setSelectedTeamId(null);
     setAnswerInput('');
@@ -376,6 +374,27 @@ export const Round1Matrix: React.FC<Round1MatrixProps> = ({
         </div>
       )}
 
+      {/* Idle Notice Banner — Questions hidden/blurred until Mulai is clicked */}
+      {isIdle && totalQuestions > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-400/45 bg-sky-500/10 px-4 py-2 shrink-0">
+          <p className="text-xs sm:text-sm font-semibold text-sky-100">
+            Seluruh soal masih disembunyikan. Tekan <span className="text-amber-300">Mulai</span> untuk memulai hitung mundur dan membuka tampilan soal.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              quizAudio.unlockAndStartBgm();
+              quizAudio.playClick();
+              onStartTimer();
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-300 transition-colors whitespace-nowrap"
+          >
+            <Play className="h-3.5 w-3.5" />
+            <span>Mulai Sekarang</span>
+          </button>
+        </div>
+      )}
+
       {/* Paused Notice Banner */}
       {isPaused && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-400/50 bg-amber-500/10 px-4 py-2 shrink-0">
@@ -415,7 +434,7 @@ export const Round1Matrix: React.FC<Round1MatrixProps> = ({
               : null;
             const isSolvedOrSkipped = q.solvedByTeamId !== null || Boolean(q.locked);
             const isClosed = isSolvedOrSkipped || isFinished;
-            const isBlocked = isClosed || isPaused;
+            const isBlocked = isClosed || isPaused || isIdle;
             const tileAccent = TILE_ACCENT_BY_TIER[q.difficulty];
             const teamStyle = solvedTeam ? TEAM_COLOR_STYLES[solvedTeam.color] : null;
 
@@ -425,11 +444,11 @@ export const Round1Matrix: React.FC<Round1MatrixProps> = ({
                 type="button"
                 disabled={isBlocked}
                 onClick={() => openTile(q)}
-                className={`group relative flex min-h-[5.25rem] flex-col justify-between rounded-xl border px-2.5 py-2 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                className={`group relative flex min-h-[5.25rem] flex-col justify-between rounded-xl border px-2.5 py-2 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                   isClosed
                     ? 'cursor-not-allowed border-slate-800/80 bg-[#080E1B] opacity-65'
-                    : isPaused
-                    ? 'cursor-not-allowed border-slate-800 bg-[#0C1526] opacity-75'
+                    : isPaused || isIdle
+                    ? 'cursor-not-allowed border-slate-800 bg-[#0C1526] opacity-80'
                     : `${tileAccent.border} ${tileAccent.bg} active:scale-[0.98]`
                 }`}
               >
@@ -458,7 +477,7 @@ export const Round1Matrix: React.FC<Round1MatrixProps> = ({
                   )}
                 </div>
 
-                {/* Center: Question Text (hidden when closed/finished or paused) */}
+                {/* Center: Question Text (hidden/blurred when idle, paused, or closed) */}
                 <div className="my-auto flex w-full items-center justify-center py-0.5 text-center">
                   {isClosed ? (
                     <p
@@ -471,6 +490,13 @@ export const Round1Matrix: React.FC<Round1MatrixProps> = ({
                         : isTimeExpired
                         ? 'Tertutup'
                         : 'Dilewati'}
+                    </p>
+                  ) : isIdle ? (
+                    <p
+                      aria-hidden="true"
+                      className="select-none text-xs xl:text-[13px] font-bold text-slate-300/75 blur-[6px]"
+                    >
+                      Soal Tersembunyi
                     </p>
                   ) : isPaused ? (
                     <p className="text-xs font-medium text-slate-500">Dijeda</p>

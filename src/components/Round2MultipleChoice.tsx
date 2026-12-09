@@ -27,6 +27,7 @@ export const Round2MultipleChoice: React.FC<Round2MultipleChoiceProps> = ({
   const [selectedPackage, setSelectedPackage] = useState(0);
   const [questionIdxInPkg, setQuestionIdxInPkg] = useState(0);
   const [selectedStealTeamId, setSelectedStealTeamId] = useState<string | null>(null);
+  const [openedQuestionIds, setOpenedQuestionIds] = useState<Record<string, boolean>>({});
 
   const safePackageIdx = selectedPackage < activeTeams.length ? selectedPackage : 0;
   const packageQuestions = useMemo(
@@ -37,6 +38,18 @@ export const Round2MultipleChoice: React.FC<Round2MultipleChoiceProps> = ({
   const safeQIdx = Math.min(questionIdxInPkg, Math.max(0, packageQuestions.length - 1));
   const currentQuestion = packageQuestions[safeQIdx] || null;
   const turnTeam = activeTeams[safePackageIdx];
+
+  const isQuestionVisible = Boolean(
+    currentQuestion &&
+      (currentQuestion.status !== 'unanswered' || openedQuestionIds[currentQuestion.id])
+  );
+
+  const handleOpenQuestion = () => {
+    if (!currentQuestion) return;
+    quizAudio.unlockAndStartBgm();
+    quizAudio.playClick();
+    setOpenedQuestionIds((prev) => ({ ...prev, [currentQuestion.id]: true }));
+  };
 
   const handleSelectPackage = (pkgIdx: number) => {
     quizAudio.unlockAndStartBgm();
@@ -53,7 +66,7 @@ export const Round2MultipleChoice: React.FC<Round2MultipleChoiceProps> = ({
   };
 
   const handleOptionClick = (opt: OptionKey) => {
-    if (!currentQuestion || currentQuestion.status === 'resolved') return;
+    if (!currentQuestion || !isQuestionVisible || currentQuestion.status === 'resolved') return;
     if (currentQuestion.eliminatedOptions.includes(opt)) return;
 
     quizAudio.unlockAndStartBgm();
@@ -333,62 +346,99 @@ export const Round2MultipleChoice: React.FC<Round2MultipleChoiceProps> = ({
               </div>
             )}
 
-            {/* Question Display Box — scales proportionally with zoom */}
-            <div className="flex shrink-0 min-h-[5.5rem] items-center rounded-xl border border-slate-800 bg-[#081020] px-5 py-4 sm:py-5">
-              <h2 className="text-lg sm:text-xl xl:text-2xl font-semibold text-white leading-relaxed">
-                {currentQuestion.question}
-              </h2>
-            </div>
+            {/* Question + Options Container (blurred until Lihat Soal is clicked) */}
+            <div className="relative flex shrink-0 flex-col gap-3.5">
+              {/* Question Display Box — scales proportionally with zoom */}
+              <div
+                className={`flex shrink-0 min-h-[5.5rem] items-center rounded-xl border border-slate-800 bg-[#081020] px-5 py-4 sm:py-5 transition-all duration-300 ${
+                  !isQuestionVisible ? 'blur-md select-none pointer-events-none opacity-45' : ''
+                }`}
+                aria-hidden={!isQuestionVisible}
+              >
+                <h2 className="text-lg sm:text-xl xl:text-2xl font-semibold text-white leading-relaxed">
+                  {currentQuestion.question}
+                </h2>
+              </div>
 
-            {/* 5 Multiple Choice Options (A - E) — always keeps full intrinsic height, never overlaps explanation */}
-            <div className="grid shrink-0 grid-cols-1 gap-2.5 md:grid-cols-2">
-              {OPTION_KEYS.map((key) => {
-                const isEliminated = currentQuestion.eliminatedOptions.includes(key);
-                const isCorrectRevealed =
-                  currentQuestion.revealedAnswer && currentQuestion.correctOption === key;
-                const isStealBlocked =
-                  currentQuestion.status === 'steal_open' && !selectedStealTeamId;
-                const isDisabled =
-                  currentQuestion.status === 'resolved' ||
-                  isEliminated ||
-                  isStealBlocked ||
-                  allStealsExhausted;
+              {/* 5 Multiple Choice Options (A - E) — always keeps full intrinsic height, never overlaps explanation */}
+              <div
+                className={`grid shrink-0 grid-cols-1 gap-2.5 md:grid-cols-2 transition-all duration-300 ${
+                  !isQuestionVisible ? 'blur-md select-none pointer-events-none opacity-45' : ''
+                }`}
+                aria-hidden={!isQuestionVisible}
+              >
+                {OPTION_KEYS.map((key) => {
+                  const isEliminated = currentQuestion.eliminatedOptions.includes(key);
+                  const isCorrectRevealed =
+                    currentQuestion.revealedAnswer && currentQuestion.correctOption === key;
+                  const isStealBlocked =
+                    currentQuestion.status === 'steal_open' && !selectedStealTeamId;
+                  const isDisabled =
+                    !isQuestionVisible ||
+                    currentQuestion.status === 'resolved' ||
+                    isEliminated ||
+                    isStealBlocked ||
+                    allStealsExhausted;
 
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    disabled={isDisabled}
-                    onClick={() => handleOptionClick(key)}
-                    className={`group flex min-h-[3.5rem] items-center gap-3.5 rounded-xl border px-4 py-3 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                      key === 'E' ? 'md:col-span-2' : ''
-                    } ${
-                      isCorrectRevealed
-                        ? 'border-emerald-400 bg-emerald-500/20 text-white ring-1 ring-emerald-400'
-                        : isEliminated
-                        ? 'cursor-not-allowed border-rose-500/35 bg-rose-950/25 text-slate-500 line-through opacity-70'
-                        : isDisabled
-                        ? 'cursor-not-allowed border-slate-800 bg-[#0F192E] text-slate-400 opacity-65'
-                        : 'border-slate-700/80 bg-[#13203B] text-slate-100 hover:border-amber-400 hover:bg-[#1A2C50] active:scale-[0.99]'
-                    }`}
-                  >
-                    <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-display text-lg xl:text-xl font-bold ${
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={isDisabled}
+                      tabIndex={isQuestionVisible ? 0 : -1}
+                      onClick={() => handleOptionClick(key)}
+                      className={`group flex min-h-[3.5rem] items-center gap-3.5 rounded-xl border px-4 py-3 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                        key === 'E' ? 'md:col-span-2' : ''
+                      } ${
                         isCorrectRevealed
-                          ? 'bg-emerald-400 text-slate-950'
+                          ? 'border-emerald-400 bg-emerald-500/20 text-white ring-1 ring-emerald-400'
                           : isEliminated
-                          ? 'bg-rose-900/60 text-rose-300'
-                          : 'bg-[#0A1222] text-amber-300 group-hover:bg-amber-400 group-hover:text-slate-950'
+                          ? 'cursor-not-allowed border-rose-500/35 bg-rose-950/25 text-slate-500 line-through opacity-70'
+                          : isDisabled
+                          ? 'cursor-not-allowed border-slate-800 bg-[#0F192E] text-slate-400 opacity-65'
+                          : 'border-slate-700/80 bg-[#13203B] text-slate-100 hover:border-amber-400 hover:bg-[#1A2C50] active:scale-[0.99]'
                       }`}
                     >
-                      {key}
-                    </span>
-                    <span className="text-sm sm:text-base font-medium leading-snug break-words">
-                      {currentQuestion.options[key]}
-                    </span>
-                  </button>
-                );
-              })}
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-display text-lg xl:text-xl font-bold ${
+                          isCorrectRevealed
+                            ? 'bg-emerald-400 text-slate-950'
+                            : isEliminated
+                            ? 'bg-rose-900/60 text-rose-300'
+                            : 'bg-[#0A1222] text-amber-300 group-hover:bg-amber-400 group-hover:text-slate-950'
+                        }`}
+                      >
+                        {key}
+                      </span>
+                      <span className="text-sm sm:text-base font-medium leading-snug break-words">
+                        {currentQuestion.options[key]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Centered Reveal Question Overlay */}
+              {!isQuestionVisible && (
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-xl bg-[#070D19]/40 p-4 text-center backdrop-blur-[2px]">
+                  <div className="flex flex-col items-center gap-3 rounded-2xl border border-slate-700/90 bg-[#0B1426]/95 px-7 py-5 shadow-2xl">
+                    <p className="text-xs font-semibold text-slate-300">
+                      Soal #{safeQIdx + 1} · Paket {turnTeam.name}
+                    </p>
+                    <p className="text-sm text-slate-400 max-w-sm">
+                      Soal dan pilihan jawaban masih diburamkan. Tekan tombol di bawah saat tim siap membaca soal.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleOpenQuestion}
+                      className="inline-flex h-11 items-center gap-2 rounded-xl bg-amber-400 px-6 text-sm font-bold text-slate-950 shadow-lg hover:bg-amber-300 active:scale-[0.98] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                    >
+                      <Eye className="h-4 w-4" />
+                      <span>Lihat Soal</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {currentQuestion.status === 'steal_open' && !selectedStealTeamId && !allStealsExhausted && (

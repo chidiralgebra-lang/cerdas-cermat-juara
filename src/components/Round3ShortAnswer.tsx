@@ -57,6 +57,7 @@ export const Round3ShortAnswer: React.FC<Round3ShortAnswerProps> = ({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const [answerInput, setAnswerInput] = useState('');
+  const [openedQuestionIds, setOpenedQuestionIds] = useState<Record<string, boolean>>({});
 
   // Per-question dual countdown timer state (wait phase vs team typing phase)
   const [remainingSeconds, setRemainingSeconds] = useState<number>(waitDurationSeconds);
@@ -71,6 +72,19 @@ export const Round3ShortAnswer: React.FC<Round3ShortAnswerProps> = ({
   const allTeamsExhausted = Boolean(
     currentQuestion && currentQuestion.status === 'open' && remainingEligibleTeams.length === 0
   );
+  const isQuestionVisible = Boolean(
+    currentQuestion &&
+      (currentQuestion.status === 'resolved' ||
+        currentQuestion.wrongAttemptsCount > 0 ||
+        openedQuestionIds[currentQuestion.id])
+  );
+
+  const handleOpenQuestion = () => {
+    if (!currentQuestion) return;
+    quizAudio.unlockAndStartBgm();
+    quizAudio.playClick();
+    setOpenedQuestionIds((prev) => ({ ...prev, [currentQuestion.id]: true }));
+  };
 
   // Ref guards to prevent duplicate SFX or double point deduction on timeout
   const lastAudioSecRef = useRef<number>(-1);
@@ -168,7 +182,14 @@ export const Round3ShortAnswer: React.FC<Round3ShortAnswerProps> = ({
   };
 
   const handleStartOrToggleTimer = () => {
-    if (!currentQuestion || currentQuestion.status === 'resolved' || allTeamsExhausted) return;
+    if (
+      !currentQuestion ||
+      !isQuestionVisible ||
+      currentQuestion.status === 'resolved' ||
+      allTeamsExhausted
+    ) {
+      return;
+    }
     quizAudio.unlockAndStartBgm();
     quizAudio.playClick();
 
@@ -200,7 +221,7 @@ export const Round3ShortAnswer: React.FC<Round3ShortAnswerProps> = ({
   };
 
   const handleSelectTeam = (teamId: string) => {
-    if (!currentQuestion || currentQuestion.status !== 'open') return;
+    if (!currentQuestion || !isQuestionVisible || currentQuestion.status !== 'open') return;
     if (timerStatus === 'expired' || allTeamsExhausted) return;
     if (attemptedTeamIds.includes(teamId)) return;
     if (selectedTeamId === teamId) return;
@@ -390,8 +411,10 @@ export const Round3ShortAnswer: React.FC<Round3ShortAnswerProps> = ({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
+                  disabled={!isQuestionVisible}
                   onClick={handleStartOrToggleTimer}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                  title={!isQuestionVisible ? 'Tekan Lihat Soal terlebih dahulu' : undefined}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:cursor-not-allowed disabled:opacity-45 ${
                     timerStatus === 'running'
                       ? 'border border-slate-600 bg-slate-800 text-slate-200 hover:bg-slate-700'
                       : 'bg-amber-400 text-slate-950 hover:bg-amber-300'
@@ -665,10 +688,33 @@ export const Round3ShortAnswer: React.FC<Round3ShortAnswerProps> = ({
                   )}
                 </div>
 
-                <div className="my-auto py-3 text-center">
-                  <h2 className="text-lg sm:text-xl xl:text-2xl font-bold text-white leading-snug">
+                <div className="relative my-auto flex flex-1 min-h-[7.5rem] items-center justify-center py-3 text-center">
+                  <h2
+                    aria-hidden={!isQuestionVisible}
+                    className={`text-lg sm:text-xl xl:text-2xl font-bold text-white leading-snug transition-all duration-300 ${
+                      !isQuestionVisible ? 'blur-md select-none pointer-events-none opacity-45' : ''
+                    }`}
+                  >
                     {currentQuestion.question}
                   </h2>
+
+                  {!isQuestionVisible && (
+                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-lg bg-[#081020]/40 p-3 text-center backdrop-blur-[2px]">
+                      <div className="flex flex-col items-center gap-2.5 rounded-xl border border-slate-700/90 bg-[#0B1426]/95 px-6 py-4 shadow-2xl">
+                        <p className="text-xs font-semibold text-slate-300">
+                          Soal #{safeIdx + 1} masih diburamkan
+                        </p>
+                        <button
+                          type="button"
+                          onClick={handleOpenQuestion}
+                          className="inline-flex h-10 items-center gap-2 rounded-xl bg-amber-400 px-5 text-xs sm:text-sm font-bold text-slate-950 shadow-lg hover:bg-amber-300 active:scale-[0.98] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                        >
+                          <Eye className="h-4 w-4" />
+                          <span>Lihat Soal</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Revealed Answer & Explanation */}
@@ -711,10 +757,12 @@ export const Round3ShortAnswer: React.FC<Round3ShortAnswerProps> = ({
                           <button
                             key={team.id}
                             type="button"
-                            disabled={isExpired || hasAttempted || allTeamsExhausted}
+                            disabled={!isQuestionVisible || isExpired || hasAttempted || allTeamsExhausted}
                             onClick={() => handleSelectTeam(team.id)}
                             title={
-                              hasAttempted
+                              !isQuestionVisible
+                                ? 'Tekan Lihat Soal terlebih dahulu'
+                                : hasAttempted
                                 ? `${team.name} sudah gagal pada soal ini dan tidak dapat menjawab lagi`
                                 : `Pilih ${team.name} untuk menjawab (${answerDurationSeconds} detik)`
                             }
@@ -758,7 +806,9 @@ export const Round3ShortAnswer: React.FC<Round3ShortAnswerProps> = ({
                     <div className="flex items-center justify-between text-[11px] text-slate-400">
                       <span>Kotak Jawaban Isian</span>
                       <span className="truncate font-semibold text-amber-300/90">
-                        {allTeamsExhausted
+                        {!isQuestionVisible
+                          ? 'Soal masih diburamkan'
+                          : allTeamsExhausted
                           ? 'Semua tim sudah mencoba'
                           : isExpired
                           ? 'Waktu telah habis'
@@ -770,7 +820,9 @@ export const Round3ShortAnswer: React.FC<Round3ShortAnswerProps> = ({
                     <div className="mt-1 font-mono-num text-xl xl:text-2xl font-bold tracking-wide text-amber-300 break-all leading-tight">
                       {answerInput || (
                         <span className="text-xs xl:text-sm font-sans font-normal text-slate-500">
-                          {allTeamsExhausted
+                          {!isQuestionVisible
+                            ? 'Tekan tombol Lihat Soal di samping kiri terlebih dahulu'
+                            : allTeamsExhausted
                             ? 'Semua tim gagal pada soal ini. Tekan Tampilkan Jawaban.'
                             : isExpired
                             ? 'Tekan Mulai Ulang Waktu atau Tampilkan Jawaban'

@@ -896,6 +896,59 @@ class QuizAudioEngine {
       });
     });
   }
+
+  /**
+   * High-pitched electronic quiz-show buzzer sound (1046 Hz - 1568 Hz)
+   * with fast attack and crisp resonant decay to cut sharply above all other audio.
+   */
+  public playHighPitchBuzzer(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || this.isMuted) return;
+    const now = ctx.currentTime;
+
+    // Briefly duck BGM so the live buzzer cuts clearly through background music
+    this.duckBgm(true);
+    this.duckRestoreTimer = window.setTimeout(() => {
+      if (!this.activeVoiceSource && !this.activeUtterance) {
+        this.duckBgm(false);
+      }
+    }, 700);
+
+    // Primary high-pitched electronic bell triad (C6 1046.5 Hz, E6 1318.5 Hz, G6 1568 Hz)
+    const layers: Array<{
+      freq: number;
+      type: OscillatorType;
+      start: number;
+      dur: number;
+      peak: number;
+    }> = [
+      { freq: 1046.5, type: 'triangle', start: 0.0, dur: 0.56, peak: 0.42 },
+      { freq: 1318.51, type: 'triangle', start: 0.0, dur: 0.52, peak: 0.36 },
+      { freq: 1567.98, type: 'sine', start: 0.0, dur: 0.62, peak: 0.48 },
+      // Second sharp electronic ring accent for unmistakable first-press buzz
+      { freq: 1567.98, type: 'triangle', start: 0.075, dur: 0.48, peak: 0.38 },
+      { freq: 1396.91, type: 'sine', start: 0.075, dur: 0.22, peak: 0.16 },
+    ];
+
+    layers.forEach(({ freq, type, start, dur, peak }) => {
+      const t = now + start;
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+
+      env.gain.setValueAtTime(0.001, t);
+      env.gain.linearRampToValueAtTime(peak, t + 0.005);
+      env.gain.exponentialRampToValueAtTime(peak * 0.45, t + 0.14);
+      env.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+      osc.connect(env);
+      env.connect(this.masterGain!);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    });
+  }
 }
 
 export const quizAudio = new QuizAudioEngine();

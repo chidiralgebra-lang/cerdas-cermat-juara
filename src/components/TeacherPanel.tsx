@@ -39,6 +39,9 @@ import {
   CSV_TEMPLATE_ROUND2,
   CSV_TEMPLATE_ROUND3,
   downloadCsvTemplate,
+  exportRound1ToCsv,
+  exportRound2ToCsv,
+  exportRound3ToCsv,
   importRound1FromCsv,
   importRound2FromCsv,
   importRound3FromCsv,
@@ -441,6 +444,13 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({
     }
   };
 
+  const handleExportR1Csv = () => {
+    if (data.round1.length === 0) return;
+    quizAudio.playClick();
+    downloadCsvTemplate('soal_babak_1.csv', exportRound1ToCsv(data.round1));
+    showNotice(`Berhasil mengekspor ${data.round1.length} soal Babak 1 ke file CSV.`);
+  };
+
   const handleReopenR1Tile = (id: number) => {
     quizAudio.playClick();
     onUpdateData((prev) => ({
@@ -548,6 +558,13 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({
     }
   };
 
+  const handleExportR2Csv = () => {
+    if (data.round2.length === 0) return;
+    quizAudio.playClick();
+    downloadCsvTemplate('soal_babak_2.csv', exportRound2ToCsv(data.round2));
+    showNotice(`Berhasil mengekspor ${data.round2.length} soal Babak 2 ke file CSV.`);
+  };
+
   // Handlers for Round 3 CRUD
   const openCreateR3 = () => {
     quizAudio.playClick();
@@ -633,6 +650,13 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({
       quizAudio.playWrong();
       showNotice('Gagal membaca file CSV. Pastikan file berformat .csv UTF-8.', 'error');
     }
+  };
+
+  const handleExportR3Csv = () => {
+    if (data.round3.length === 0) return;
+    quizAudio.playClick();
+    downloadCsvTemplate('soal_babak_3.csv', exportRound3ToCsv(data.round3));
+    showNotice(`Berhasil mengekspor ${data.round3.length} soal Babak 3 ke file CSV.`);
   };
 
   const handleCopyText = async (text: string, successMessage: string) => {
@@ -1264,6 +1288,15 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({
               </button>
               <button
                 type="button"
+                disabled={data.round1.length === 0}
+                onClick={handleExportR1Csv}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-40 whitespace-nowrap"
+              >
+                <Download className="h-4 w-4" />
+                <span>Ekspor CSV</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   quizAudio.playClick();
                   downloadCsvTemplate('template_soal_babak_1.csv', CSV_TEMPLATE_ROUND1);
@@ -1452,6 +1485,15 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({
               </button>
               <button
                 type="button"
+                disabled={data.round2.length === 0}
+                onClick={handleExportR2Csv}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-40 whitespace-nowrap"
+              >
+                <Download className="h-4 w-4" />
+                <span>Ekspor CSV</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   quizAudio.playClick();
                   downloadCsvTemplate('template_soal_babak_2.csv', CSV_TEMPLATE_ROUND2);
@@ -1622,6 +1664,15 @@ export const TeacherPanel: React.FC<TeacherPanelProps> = ({
               >
                 <Upload className="h-4 w-4" />
                 <span>Impor CSV</span>
+              </button>
+              <button
+                type="button"
+                disabled={data.round3.length === 0}
+                onClick={handleExportR3Csv}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-40 whitespace-nowrap"
+              >
+                <Download className="h-4 w-4" />
+                <span>Ekspor CSV</span>
               </button>
               <button
                 type="button"

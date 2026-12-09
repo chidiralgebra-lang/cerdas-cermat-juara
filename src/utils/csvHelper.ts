@@ -275,6 +275,57 @@ export function importRound3FromCsv(
   return { items, skipped };
 }
 
+function escapeCsvCell(value: string | number | undefined): string {
+  const str = String(value ?? '');
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+export function exportRound1ToCsv(questions: Round1Question[]): string {
+  const header = 'soal,jawaban,poin,tingkat';
+  const rows = questions.map((q) =>
+    [q.question, q.answer, q.points, q.difficulty].map(escapeCsvCell).join(',')
+  );
+  return [header, ...rows].join('\n');
+}
+
+export function exportRound2ToCsv(questions: Round2Question[]): string {
+  const header =
+    'paket_tim,soal,opsi_a,opsi_b,opsi_c,opsi_d,opsi_e,jawaban_benar,poin_giliran,poin_rebutan,potongan_salah,pembahasan';
+  const sorted = [...questions].sort((a, b) => a.packageIndex - b.packageIndex);
+  const rows = sorted.map((q) =>
+    [
+      q.packageIndex + 1,
+      q.question,
+      q.options.A,
+      q.options.B,
+      q.options.C,
+      q.options.D,
+      q.options.E,
+      q.correctOption,
+      q.pointsTurnCorrect,
+      q.pointsStealCorrect,
+      q.pointsStealWrong,
+      q.explanation || '',
+    ]
+      .map(escapeCsvCell)
+      .join(',')
+  );
+  return [header, ...rows].join('\n');
+}
+
+export function exportRound3ToCsv(questions: Round3Question[]): string {
+  const header = 'soal,jawaban,poin_benar,potongan_salah,pembahasan';
+  const rows = questions.map((q) =>
+    [q.question, q.answer, q.pointsCorrect, q.pointsWrong, q.explanation || '']
+      .map(escapeCsvCell)
+      .join(',')
+  );
+  return [header, ...rows].join('\n');
+}
+
 export function downloadCsvTemplate(filename: string, content: string): void {
   const bom = '\uFEFF';
   const blob = new Blob([bom + content], { type: 'text/csv;charset=utf-8;' });

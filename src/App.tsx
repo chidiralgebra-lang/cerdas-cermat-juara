@@ -31,6 +31,9 @@ import { Round2MultipleChoice } from './components/Round2MultipleChoice';
 import { Round3ShortAnswer } from './components/Round3ShortAnswer';
 import { TeacherPanel } from './components/TeacherPanel';
 import { FeedbackOverlay } from './components/FeedbackOverlay';
+import { BuzzerOverlay } from './components/BuzzerOverlay';
+import { BuzzerStatusControl } from './components/BuzzerStatusControl';
+import { useBuzzerHost } from './hooks/useBuzzerHost';
 import { quizAudio } from './utils/audio';
 import {
   extractConfigFromUrlHash,
@@ -332,6 +335,20 @@ export default function App() {
     () => gameData.teams.slice(0, gameData.teamCount),
     [gameData.teams, gameData.teamCount]
   );
+
+  // Real-time PeerJS Buzzer Receiver Host
+  const {
+    roomCode: buzzerRoomCode,
+    status: buzzerStatus,
+    statusError: buzzerStatusError,
+    connectedCount: buzzerConnectedCount,
+    activeBuzz,
+    remainingMs: buzzerRemainingMs,
+    lockoutDurationMs: buzzerLockoutDurationMs,
+    resetBuzzer,
+    changeRoomCode: changeBuzzerRoomCode,
+    regenerateRoomCode: regenerateBuzzerRoomCode,
+  } = useBuzzerHost(activeTeams);
 
   const triggerFeedback = useCallback(
     (type: 'correct' | 'wrong', teamName: string, pointDelta: number, subtitle?: string) => {
@@ -787,8 +804,18 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Single Primary Action */}
-          <div className="shrink-0">
+          {/* Zone 3: Real-Time Buzzer Room Code & Panel Guru Action */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <BuzzerStatusControl
+              roomCode={buzzerRoomCode}
+              status={buzzerStatus}
+              statusError={buzzerStatusError}
+              connectedCount={buzzerConnectedCount}
+              isLocked={Boolean(activeBuzz)}
+              onChangeRoomCode={changeBuzzerRoomCode}
+              onRegenerateRoomCode={regenerateBuzzerRoomCode}
+              onResetBuzzer={() => resetBuzzer(true)}
+            />
             <button
               type="button"
               onClick={() => navigate('teacher')}
@@ -999,6 +1026,14 @@ export default function App() {
           <span>{isMuted ? 'Bisukan' : 'Suara Aktif'}</span>
         </button>
       </div>
+
+      {/* Global Real-Time First-Press Buzzer Banner (visible above all rounds) */}
+      <BuzzerOverlay
+        activeBuzz={activeBuzz}
+        remainingMs={buzzerRemainingMs}
+        lockoutDurationMs={buzzerLockoutDurationMs}
+        onResetBuzzer={() => resetBuzzer(true)}
+      />
 
       {/* Dramatic Full-Screen Broadcast Answer Feedback Overlay */}
       <FeedbackOverlay feedback={feedback} onDismiss={() => setFeedback(null)} />
